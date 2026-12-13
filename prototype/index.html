@@ -396,6 +396,17 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
 .t-stock button.tr:hover { background: var(--lagon-doux); }
 .t-stock .tr .chev svg { transition: transform .15s ease; }
 .t-stock .tr[aria-expanded="true"] .chev svg { transform: rotate(90deg); }
+.t-rec .th, .t-rec .tr { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.15fr) minmax(0, 1.45fr) minmax(0, .8fr) 150px 170px; }
+.t-units .th, .t-units .tr { grid-template-columns: minmax(0, 1.6fr) 70px 190px; }
+.rec-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 14px; align-items: end; }
+.rec-found { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--trait); display: grid; gap: 12px; }
+.rec-head { display: flex; gap: 14px; align-items: center; padding: 16px 20px; border-radius: 16px; background: var(--danger-doux); color: var(--danger); }
+.rec-head b { font-size: 17px; display: block; color: var(--encre); } .rec-head span { font-size: 13px; font-weight: 600; color: var(--encre-douce); }
+.rec-head svg { width: 26px; height: 26px; flex: none; }
+.rec-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rec-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.45; }
+.rec-steps li i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--f-texte); font-style: normal; color: #fff; }
+.rec-foot { padding: 14px 22px; border-top: 1px solid var(--trait); display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 13px; color: var(--encre-douce); font-weight: 600; }
 .t-exp .th, .t-exp .tr { grid-template-columns: minmax(0, 1.8fr) 90px 110px minmax(0, 1.4fr) 80px 130px 170px; }
 .t-ord .th, .t-ord .tr { grid-template-columns: 110px minmax(0, 1.4fr) minmax(0, 1.3fr) 90px 120px 140px 28px; }
 .t-lines .th, .t-lines .tr { grid-template-columns: minmax(0, 1.8fr) 90px minmax(0, 1.8fr) 140px; }
@@ -954,6 +965,14 @@ body { margin: 0; }
           prn: [{ id: 'r6', p: 'para', motifs: ['Douleur', 'Fièvre'], u: 1, unit: 'g', max: 4, gap: 6, given: [780] }] }
       ],
       done: {},
+      // Administrations passées (fictives), pour retrouver les patients exposés à un lot
+      expo: [
+        { p: 'enox', lot: 'E4410', pid: 'martin', who: 'MARTIN Lucie', ne: '12/03/1948', lieu: 'Cardiologie · ch. 214', t: '15/11 20:00', circ: 'Programmée · 4000 UI sous-cutanée', par: 'Thomas B.', sorti: null, med: 'Dr LEROY', st: 0 },
+        { p: 'enox', lot: 'E4410', pid: 'garnier', who: 'GARNIER Hélène', ne: '14/05/1967', lieu: 'Cardiologie · ch. 222', t: '15/11 16:00', circ: 'Programmée · 4000 UI sous-cutanée', par: 'Camille R.', sorti: null, med: 'Dr LEROY', st: 0 },
+        { p: 'enox', lot: 'E4410', pid: null, who: 'LEMAIRE Robert', ne: '04/02/1953', lieu: 'Pneumologie · ch. 205', t: '12/11 08:10', circ: 'Programmée · 4000 UI sous-cutanée, 3e jour', par: 'Julie P.', sorti: '14/11', med: 'Dr FAURE (médecin traitant)', st: 0 },
+        { p: 'enox', lot: 'E4410', pid: null, who: 'SIMON Claire', ne: '19/08/1971', lieu: 'Urgences · box 3', t: '10/11 23:40', circ: 'Dose unique avant transfert, sur prescription orale ressaisie', par: 'Yanis T.', sorti: '11/11', med: 'Dr MOREL (médecin traitant)', st: 0 }
+      ],
+      recall: null,
       log: [
         { t: 780, pid: 'garnier', med: 'Paracétamol 1 g', type: 'Si besoin · douleur EVA 7/10', par: 'Thomas B.', st: 'ok' },
         { t: 600, pid: 'bernard', med: 'Paracétamol 1 g', type: 'Si besoin · fièvre', par: 'Thomas B.', st: 'ok' },
@@ -1017,7 +1036,8 @@ body { margin: 0; }
   function expTxt(e) { return e.slice(5) + '/' + e.slice(0, 4); }
   function monthsLeft(e) { var y = +e.slice(0, 4), m = +e.slice(5); return (y - 2026) * 12 + (m - 11); }
   function expState(l) { if (l.dest) return 'dest'; var k = monthsLeft(l.exp); return k < 0 ? 'per' : (k <= 2 ? 'proche' : 'ok'); }
-  function expBadge(l) { var s = expState(l); return s === 'dest' ? '<span class="bdg ne">À détruire</span>' : s === 'per' ? '<span class="bdg ko">Périmé</span>' : s === 'proche' ? '<span class="bdg at">Périme bientôt</span>' : '<span class="bdg ok">Conforme</span>'; }
+  function expBadge(l) { if (isRecalled(l)) return '<span class="bdg ko">Rappel · bloqué</span>'; var s = expState(l); return s === 'dest' ? '<span class="bdg ne">À détruire</span>' : s === 'per' ? '<span class="bdg ko">Périmé</span>' : s === 'proche' ? '<span class="bdg at">Périme bientôt</span>' : '<span class="bdg ok">Conforme</span>'; }
+  function isRecalled(l) { return !!(D.recall && l && D.recall.lot === l.lot && D.recall.p === l.p); }
   function lotsAt(prefix) { return D.lots.filter(function (l) { return l.loc.indexOf(prefix) === 0; }); }
   function svcQty(p) { return lotsAt('CAR').filter(function (l) { return l.p === p; }).reduce(function (a, l) { return a + l.qty; }, 0); }
   function stamp() { return '16/11 ' + now(); }
@@ -1239,18 +1259,18 @@ body { margin: 0; }
 
   SV.alerte = function () {
     var p = pat(S.pid), m = curMed(), lot = svcLot(m.p);
-    var allergy = S.alertKind === 'allergie', s = S.kind === 'prn' ? prnState(m) : null;
-    var title = allergy ? 'Allergie détectée' : 'Risque de surdosage';
-    var txt = allergy ? esc(p.nom) + ' est allergique aux ' + esc(D.products[m.p].classe) + '. L\'' + esc(prodName(m.p).toLowerCase().split(' ')[0]) + ' appartient à cette famille.'
+    var allergy = S.alertKind === 'allergie', rec = S.alertKind === 'rappel', s = S.kind === 'prn' ? prnState(m) : null;
+    var title = rec ? 'Lot rappelé : ne pas administrer' : allergy ? 'Allergie détectée' : 'Risque de surdosage';
+    var txt = rec ? esc(prodName(m.p)) + ', lot ' + lot.lot + ' : ce lot fait l\'objet d\'un rappel (' + esc(D.recall.motif) + '). Rangez cette unité à part pour le retour à la pharmacie et prenez une unité d\'un autre lot, ou demandez-en une à la pharmacie.' : allergy ? esc(p.nom) + ' est allergique aux ' + esc(D.products[m.p].classe) + '. L\'' + esc(prodName(m.p).toLowerCase().split(' ')[0]) + ' appartient à cette famille.'
       : esc(p.nom) + ' a déjà reçu ' + s.total + ' ' + m.unit + ' de ' + esc(prodName(m.p).split(' ')[0].toLowerCase()) + ' sur 24 h (maximum ' + m.max + ' ' + m.unit + ')' + (s.tooSoon ? ', dernière prise à ' + fmt(s.last) : '') + '. Prochaine prise possible à ' + fmt(s.next % 1440) + '.';
     return top('Alerte patient', esc(p.nom) + ' · ' + esc(prodName(m.p)), null, '<div class="stepper"><span class="stp done"><i>' + I('check') + '</i>Bracelet</span><span class="stp-sep"></span><span class="stp done"><i>' + I('check') + '</i>Dose</span><span class="stp-sep"></span><span class="stp red"><i>!</i>Contrôle</span></div>') +
       '<div class="vbody"><div class="cols" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"><div style="display:flex;flex-direction:column;gap:16px;min-width:0">' +
       '<div class="alertbig"><div class="ah"><i>' + I('alert') + '</i><b>' + title + '</b></div><p>' + txt + '</p></div>' +
       '<div class="cardx plan" style="padding:0"><div class="med"><span class="tile">' + I('pill') + '</span><span><b>' + esc(prodName(m.p)) + '</b><span class="sub">' + (m.voie || 'Orale') + ' · prescrit par ' + p.medecin + (lot ? ' · lot ' + lot.lot : '') + '</span></span><span class="time">' + now() + '</span><span class="bdg ko">Bloqué</span></div></div>' +
-      '<div class="cardx" style="padding:16px 20px;display:flex;gap:12px;align-items:center"><span class="tile">' + I('mail') + '</span><span style="font-size:14px;font-weight:600">Dans les deux cas, ' + p.medecin + ' est prévenu par messagerie sécurisée et votre choix est archivé.</span></div></div>' +
-      '<div class="cardx decide"><h2>Que souhaitez-vous faire ?</h2><p>Annuler est le choix recommandé. Pour poursuivre, un motif est obligatoire.</p>' +
-      '<div class="field"><label for="motif">Motif — obligatoire pour poursuivre</label><textarea id="motif" placeholder="' + (allergy ? 'Ex. : allergie levée par le médecin' : 'Ex. : prescription modifiée par le médecin') + '"></textarea></div>' +
-      '<button type="button" class="bt p lg" data-act="cancelAdm">Annuler l\'administration</button><button type="button" class="bt d lg" id="btn-override" data-act="override" disabled>Poursuivre malgré l\'alerte</button></div></div></div>';
+      '<div class="cardx" style="padding:16px 20px;display:flex;gap:12px;align-items:center"><span class="tile">' + I('mail') + '</span><span style="font-size:14px;font-weight:600">' + (rec ? 'La pharmacie et ' + p.medecin + ' sont prévenus, et la tentative est archivée.' : 'Dans les deux cas, ' + p.medecin + ' est prévenu par messagerie sécurisée et votre choix est archivé.') + '</span></div></div>' +
+      '<div class="cardx decide"><h2>Que souhaitez-vous faire ?</h2><p>' + (rec ? 'L\'administration avec ce lot est bloquée.' : 'Annuler est le choix recommandé. Pour poursuivre, un motif est obligatoire.') + '</p>' +
+      (rec ? '' : '<div class="field"><label for="motif">Motif — obligatoire pour poursuivre</label><textarea id="motif" placeholder="' + (allergy ? 'Ex. : allergie levée par le médecin' : 'Ex. : prescription modifiée par le médecin') + '"></textarea></div>') +
+      '<button type="button" class="bt p lg" data-act="cancelAdm">Annuler l\'administration</button>' + (rec ? '<p class="muted" style="margin:0;font-size:13px;font-weight:600">Un lot rappelé ne peut pas être administré, même avec un motif.</p>' : '<button type="button" class="bt d lg" id="btn-override" data-act="override" disabled>Poursuivre malgré l\'alerte</button>') + '</div></div></div>';
   };
 
   SV.result = function () {
@@ -1343,7 +1363,7 @@ body { margin: 0; }
 
   SV.alerts = function () {
     var A = D.alerts.slice().sort(function (a, b) { return b.t - a.t; });
-    var ic = { temp: ['thermo', 'var(--attention-doux)', 'var(--attention)'], allergie: ['alert', 'var(--danger-doux)', 'var(--danger)'], surdosage: ['alert', 'var(--danger-doux)', 'var(--danger)'] };
+    var ic = { temp: ['thermo', 'var(--attention-doux)', 'var(--attention)'], allergie: ['alert', 'var(--danger-doux)', 'var(--danger)'], surdosage: ['alert', 'var(--danger-doux)', 'var(--danger)'], rappel: ['alert', 'var(--danger-doux)', 'var(--danger)'] };
     return top('Alertes', 'Chaque alerte est archivée, même si elle n\'a pas été suivie.') +
       '<div class="vbody"><div class="agrid">' + A.map(function (a) { var c = ic[a.kind]; return '<div class="cardx acard"><div class="ah"><i style="background:' + c[1] + ';color:' + c[2] + '">' + I(c[0]) + '</i><b>' + esc(a.titre) + '</b><small>' + fmt(a.t) + '</small></div><p>' + esc(a.txt) + '</p><div class="bd">' + a.bd.map(function (b) { return '<span class="bdg ' + b[0] + '">' + esc(b[1]) + '</span>'; }).join('') + '</div>' + (a.pid ? '<button type="button" class="bt s sm" style="align-self:flex-start" data-act="open" data-pid="' + a.pid + '">Ouvrir le dossier</button>' : '') + '</div>'; }).join('') +
       '</div></div>';
@@ -1356,7 +1376,7 @@ body { margin: 0; }
     var name = prodName(m.p);
     var extra = [], notes = [];
     if (st !== 'ko') {
-      if (lot) { lot.qty -= 1; move(lot.id, 'Administration', -1, lot.loc, 'Patient ' + p.nom, 'Camille R.'); extra.push(['Lot', lot.lot + ' · exp. ' + expTxt(lot.exp)]); }
+      if (lot) { lot.qty -= 1; move(lot.id, 'Administration', -1, lot.loc, 'Patient ' + p.nom, 'Camille R.'); D.expo.unshift({ p: m.p, lot: lot.lot, pid: p.id, who: p.nom, ne: p.ne, lieu: 'Cardiologie · ch. ' + p.ch, t: stamp(), circ: (S.kind === 'prn' ? 'Si besoin · ' + S.motif.toLowerCase() : 'Programmée · ' + m.dose + ' ' + (m.voie || 'orale').toLowerCase()), par: 'Camille R.', sorti: null, med: p.medecin, st: 0 }); extra.push(['Lot', lot.lot + ' · exp. ' + expTxt(lot.exp)]); }
       if (S.kind === 'sched') D.done[p.id + ':' + m.id] = true;
       if (S.kind === 'prn') {
         m.given.push(tMin);
@@ -1368,9 +1388,9 @@ body { margin: 0; }
     var type = S.kind === 'prn' ? 'Si besoin · ' + S.motif.toLowerCase() + (S.eva !== null ? ' EVA ' + S.eva + '/10' : '') : 'Programmée';
     D.log.push({ t: tMin, pid: p.id, med: name, type: type, par: 'Camille R.', st: st });
     if (S.alertKind) {
-      D.alerts.push({ t: tMin, kind: S.alertKind, pid: p.id, titre: (S.alertKind === 'allergie' ? 'Allergie · ' : 'Surdosage évité · ') + p.nom, txt: name + ' — ' + (st === 'ko' ? 'administration annulée.' : 'administré malgré l\'alerte. Motif : ' + motif), bd: [['ok', 'Médecin prévenu'], ['ne', 'Archivée']] });
+      D.alerts.push({ t: tMin, kind: S.alertKind, pid: p.id, titre: (S.alertKind === 'rappel' ? 'Lot rappelé bloqué · ' : S.alertKind === 'allergie' ? 'Allergie · ' : 'Surdosage évité · ') + p.nom, txt: name + ' — ' + (st === 'ko' ? 'administration annulée.' : 'administré malgré l\'alerte. Motif : ' + motif), bd: [['ok', 'Médecin prévenu'], ['ne', 'Archivée']] });
       notes.unshift([st === 'ko' ? 'ok' : 'warn', 'mail', p.medecin + ' prévenu par messagerie sécurisée.']);
-      if (st === 'ko') extra.push(['Motif', S.alertKind === 'allergie' ? 'Allergie aux ' + D.products[m.p].classe : 'Dose maximale sur 24 h']);
+      if (st === 'ko') extra.push(['Motif', S.alertKind === 'rappel' ? 'Lot ' + lot.lot + ' rappelé' : S.alertKind === 'allergie' ? 'Allergie aux ' + D.products[m.p].classe : 'Dose maximale sur 24 h']);
       else extra.push(['Motif de poursuite', esc(motif.slice(0, 60))]);
     }
     S.outcome = { st: st, med: name, t: t, extra: extra, notes: notes, kind: S.kind, mid: S.mid };
@@ -1392,7 +1412,8 @@ body { margin: 0; }
         if (S.step === 0) { S.step = 1; renderSvc(); return; }
         var p = pat(S.pid), m = curMed();
         var cls = D.products[m.p].classe;
-        if (cls && p.allergies.indexOf(cls) >= 0) { S.alertKind = 'allergie'; S.view = 'alerte'; }
+        if (isRecalled(svcLot(m.p))) { S.alertKind = 'rappel'; S.view = 'alerte'; }
+        else if (cls && p.allergies.indexOf(cls) >= 0) { S.alertKind = 'allergie'; S.view = 'alerte'; }
         else if (S.kind === 'prn' && !prnState(m).ok) { S.alertKind = 'surdosage'; S.view = 'alerte'; }
         else { S.alertKind = null; S.view = 'controle'; }
         renderSvc();
@@ -1455,15 +1476,15 @@ body { margin: 0; }
   // APPLICATION PHARMACIE (Mediflow Stock)
   // ====================================================================
   var P = { view: 'dash', loc: 'PUI', lot: null, prod: null, open: { CHU: true, 'BAT-A': true, PUI: true, 'PUI-ZA': true, 'PUI-RA2': true }, entry: 0, entryQty: 100, entryLoc: 'PUI-B1', toast: '', xfer: false, cp: 'para', csvc: 'Tous', cscale: 'Jour' };
-  var PH_NAV = [['dash', 'grid', 'Tableau de bord'], ['stock', 'box', 'Stock et emplacements'], ['entry', 'in', 'Entrée en stock'], ['conso', 'chart', 'Consommation et commandes'], ['exp', 'clock', 'Péremptions']];
-  var PNAV_OF = { dash: 'dash', stock: 'stock', entry: 'entry', conso: 'conso', exp: 'exp' };
+  var PH_NAV = [['dash', 'grid', 'Tableau de bord'], ['stock', 'box', 'Stock et emplacements'], ['entry', 'in', 'Entrée en stock'], ['conso', 'chart', 'Consommation'], ['exp', 'clock', 'Péremptions'], ['rappel', 'alert', 'Rappels']];
+  var PNAV_OF = { dash: 'dash', stock: 'stock', entry: 'entry', conso: 'conso', exp: 'exp', rappel: 'rappel' };
   function ptop(title, crumb, back, right) {
     return '<div class="vtop">' + (back ? '<button type="button" class="backb" data-act="nav" data-v="' + back + '" aria-label="Retour">' + I('back') + '</button>' : '') + '<div class="grow"><h1>' + title + '</h1><span class="crumb">' + crumb + '</span></div>' + (right || '<span class="clock">Lun. 16 nov. · ' + now() + '</span>') + '</div>';
   }
   function renderPhNav() {
     var active = PNAV_OF[P.view];
     var expN = D.lots.filter(function (l) { var s = expState(l); return l.qty > 0 && (s === 'per' || s === 'proche'); }).length; var buyN = Object.keys(D.products).filter(function (k) { return reorderInfo(k).st === 'now'; }).length;
-    $('#ph-nav').innerHTML = PH_NAV.map(function (n) { var b = n[0] === 'conso' ? buyN : n[0] === 'exp' ? expN : 0; return '<button type="button" data-act="nav" data-v="' + n[0] + '" aria-current="' + (active === n[0]) + '">' + I(n[1]) + '<span>' + n[2] + '</span>' + (b ? '<span class="bn">' + b + '</span>' : '') + '</button>'; }).join('');
+    $('#ph-nav').innerHTML = PH_NAV.map(function (n) { var b = n[0] === 'conso' ? buyN : n[0] === 'exp' ? expN : n[0] === 'rappel' ? recTodo() : 0; return '<button type="button" data-act="nav" data-v="' + n[0] + '" aria-current="' + (active === n[0]) + '">' + I(n[1]) + '<span>' + n[2] + '</span>' + (b ? '<span class="bn">' + b + '</span>' : '') + '</button>'; }).join('');
   }
   function lotRow(l, cols) {
     var pr = D.products[l.p];
@@ -1612,6 +1633,60 @@ body { margin: 0; }
           (ord ? '<span class="bdg in">Commandé · ' + ord + '</span><span></span>' : i.st === 'now' ? '<span class="bdg ko">Commander ' + i.q + ' maintenant</span><button type="button" class="bt sm p" data-act="buy" data-p="' + k + '">Préparer la commande</button>' : i.st === 'soon' ? '<span class="bdg at">Commander ' + i.q + ' sous ' + Math.max(1, Math.floor(i.cover - D.products[k].delai - 2)) + ' j</span><button type="button" class="bt sm s" data-act="buy" data-p="' + k + '">Anticiper</button>' : '<span class="bdg ok">Stock suffisant</span><span></span>') + '</div>'; }).join('') + '</div></div>';
   };
 
+  // ---------- Rappel de lot ----------
+  var REC_MOTIFS = ['Défaut qualité · alerte ANSM', 'Alerte du fabricant', 'Défaut constaté à l\'hôpital'];
+  function recPlace(loc) { return loc.indexOf('PUI') === 0 ? 'Pharmacie centrale · ' + D.locs[loc] : D.locs[loc]; }
+  function recLots(p, lot) { return D.lots.filter(function (l) { return l.lot === lot && (!p || l.p === p); }); }
+  function recExpo() { return D.recall ? D.expo.filter(function (e) { return e.lot === D.recall.lot && e.p === D.recall.p; }) : []; }
+  function recTodo() { if (!D.recall) return 0; return recExpo().filter(function (e) { return e.st === 0; }).length + recLots(D.recall.p, D.recall.lot).filter(function (l) { return l.loc !== 'PUI-QUA' && l.qty > 0; }).length; }
+  function recTr(l) { return D.transports.filter(function (t) { return t.recall && t.recall.ids.indexOf(l.id) >= 0; })[0]; }
+  function recWho(e, i) { return P.reveal ? '<span><b>' + esc(e.who) + '</b><small>né(e) le ' + e.ne + '</small></span>' : '<span><b>Patient ' + String.fromCharCode(65 + i) + '</b><small>identité chiffrée</small></span>'; }
+  PV.rappel = function () {
+    if (!D.recall) {
+      var q = (P.rlot || '').trim().toUpperCase(), found = P.rfound ? recLots(null, q) : [];
+      var pr = found.length ? found[0].p : null;
+      var ex = pr ? D.expo.filter(function (e) { return e.lot === q && e.p === pr; }) : [];
+      var qty = found.reduce(function (a, l) { return a + l.qty; }, 0);
+      var res = '';
+      if (P.rfound && !found.length) res = '<div class="rec-found"><p class="empty" style="margin:0">Aucun lot « ' + esc(q) + ' » dans Mediflow. Vérifiez le numéro sur l\'avis de rappel.</p></div>';
+      else if (found.length) res = '<div class="rec-found"><div class="rec-head">' + I('alert') + '<div><b>' + esc(prodName(pr)) + ' · lot ' + esc(q) + ' · exp. ' + expTxt(found[0].exp) + '</b><span>' + qty + ' unités dans ' + found.length + ' emplacement' + (found.length > 1 ? 's' : '') + ' · ' + ex.length + ' patient' + (ex.length > 1 ? 's ont' : ' a') + ' reçu ce lot</span></div></div>' +
+        '<div class="tbl"><div class="th" style="grid-template-columns:minmax(0,1fr) 80px"><span>Où se trouve le lot</span><span>Unités</span></div>' + found.map(function (l) { return '<div class="tr" style="grid-template-columns:minmax(0,1fr) 80px;min-height:46px"><span>' + esc(recPlace(l.loc)) + '</span><b class="code">' + l.qty + '</b></div>'; }).join('') + '</div>' +
+        '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="button" class="bt p lg" data-act="recLaunch">' + I('alert') + 'Lancer le rappel</button><span class="muted" style="font-size:13px;font-weight:600">Le lot sera bloqué partout, tout de suite. Action tracée à votre nom.</span></div></div>';
+      return ptop('Rappels de lot', 'Un numéro de lot : tout le circuit répond') +
+        '<div class="vbody"><div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)"><div class="cardx" style="padding:20px 22px"><b style="font-size:18px">Déclarer un rappel</b><p class="muted" style="margin:4px 0 16px;font-size:13px;font-weight:600">Tapez ou scannez le numéro indiqué sur l\'avis de l\'ANSM ou du fabricant.</p>' +
+        '<div class="rec-form"><div class="field"><label for="rlot">Numéro de lot</label><input id="rlot" value="' + esc(P.rlot || '') + '" placeholder="Ex. : E4410" autocomplete="off"></div><div class="field"><label for="rmotif">Motif</label><select id="rmotif">' + REC_MOTIFS.map(function (m, i) { return '<option' + ((P.rmotif || 0) === i ? ' selected' : '') + ' value="' + i + '">' + esc(m) + '</option>'; }).join('') + '</select></div><button type="button" class="bt s lg" data-act="recSearch">' + I('search') + 'Rechercher</button></div>' + res + '</div>' +
+        '<div class="cardx" style="padding:20px 22px"><b style="font-size:18px">Ce que fait le rappel</b><ol class="rec-steps" style="margin-top:14px">' +
+        [['var(--indigo)', 'Bloque le lot partout : pharmacie, armoires des services, bacs en transit.'], ['var(--transit)', 'Crée les retours dans Transit pour ramener les unités en quarantaine.'], ['var(--lagon)', 'Bloque le scan du lot au lit du patient dans Dose.'], ['var(--danger)', 'Liste les patients qui l\'ont reçu, avec les circonstances, pour les prévenir et les suivre.']].map(function (x, i) { return '<li><i style="background:' + x[0] + '">' + (i + 1) + '</i><span>' + x[1] + '</span></li>'; }).join('') +
+        '</ol><p class="muted" style="margin:16px 0 0;font-size:13px;font-weight:600">' + I('lock').replace('<svg>', '<svg style="width:14px;height:14px;vertical-align:-2px">') + ' Le fabricant reçoit le bon de retour et les quantités. La liste des patients ne quitte jamais l\'hôpital.</p></div></div></div>';
+    }
+    var r = D.recall, lots = recLots(r.p, r.lot), ex = recExpo();
+    var units = lots.reduce(function (a, l) { return a + l.qty; }, 0);
+    var away = lots.filter(function (l) { return l.loc !== 'PUI-QUA' && l.qty > 0; });
+    var awayQ = away.reduce(function (a, l) { return a + l.qty; }, 0);
+    var todo = ex.filter(function (e) { return e.st === 0; }).length;
+    var unitRow = function (l) {
+      var st;
+      if (l.loc === 'PUI-QUA') st = r.shipped ? '<span class="bdg ne">Renvoyé au fabricant</span>' : '<span class="bdg ok">En quarantaine</span>';
+      else { var t = recTr(l); st = t ? '<span class="bdg at">Retour ' + t.id + ' · ' + (t.st === 'À prendre en charge' ? 'à prendre' : t.st.toLowerCase()) + '</span>' : '<span class="bdg ko">Bloqué sur place</span>'; }
+      var from = l.from || l.loc;
+      return '<div class="tr"><span><b>' + esc(recPlace(from)) + '</b><small>' + (l.loc === 'PUI-QUA' ? 'En quarantaine à la pharmacie' : 'Toujours sur place, bloqué') + '</small></span><b class="code">' + l.qty + '</b>' + st + '</div>';
+    };
+    var expoRow = function (e, i) {
+      var badge = e.st === 0 ? '<span class="bdg ko">À contacter</span>' : e.st === 1 ? '<span class="bdg at">' + (e.sorti ? 'Médecin traitant prévenu' : 'Service prévenu') + '</span>' : '<span class="bdg ok">Suivi terminé</span>';
+      var act = e.st === 0 ? '<button type="button" class="bt sm p" data-act="recContact" data-i="' + i + '">' + (e.sorti ? 'Prévenir le médecin' : 'Prévenir le service') + '</button>' : e.st === 1 ? '<button type="button" class="bt sm s" data-act="recDone" data-i="' + i + '">Clore le suivi</button>' : '<span></span>';
+      return '<div class="tr">' + recWho(e, i) + '<span>' + esc(e.t) + '<small>' + esc(e.lieu) + (e.sorti ? ' · sorti(e) le ' + e.sorti : ' · hospitalisé(e)') + '</small></span><span style="font-size:13px">' + esc(e.circ) + '</span><span style="font-size:13px">' + esc(e.par) + '</span>' + badge + act + '</div>';
+    };
+    return ptop('Rappel du lot ' + esc(r.lot), esc(prodName(r.p)) + ' · ' + esc(r.motif) + ' · lancé le ' + r.at + ' par Sophie M.', 'rappel', '<span class="bdg ' + (r.shipped && !todo ? 'ok' : 'ko') + '">' + (r.shipped && !todo ? 'Rappel clos' : 'Rappel en cours') + '</span>') +
+      '<div class="vbody"><div class="stats"><div class="cardx stat"><b>' + units + '</b><span>unités bloquées</span></div><div class="cardx stat' + (awayQ ? ' att' : '') + '"><b>' + awayQ + '</b><span>unités à récupérer</span></div><div class="cardx stat"><b>' + ex.length + '</b><span>patients exposés</span></div><div class="cardx stat' + (todo ? ' warn' : '') + '"><b>' + todo + '</b><span>patients à contacter</span></div></div>' +
+      '<div class="cardx tbl t-rec"><div style="padding:16px 22px 8px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><span><b style="font-size:17px">Patients qui ont reçu ce lot</b><span class="path">Quand, où, dans quelle circonstance, par qui</span></span>' +
+      (P.reveal ? '<span class="bdg in">' + I('lock').replace('<svg>', '<svg style="width:13px;height:13px;vertical-align:-2px">') + ' Identités affichées · accès tracé</span>' : '<button type="button" class="bt sm s" data-act="recReveal">' + I('lock') + 'Afficher les identités</button>') + '</div>' +
+      '<div class="th"><span>Patient</span><span>Quand et où</span><span>Circonstance</span><span>Par</span><span>Suivi</span><span></span></div>' +
+      (ex.length ? ex.map(expoRow).join('') : '<p class="empty">Aucun patient n\'a reçu ce lot.</p>') + '</div>' +
+      '<div class="cardx tbl t-units"><div style="padding:16px 22px 8px"><b style="font-size:17px">Unités du lot</b><span class="path">Quarantaine à la pharmacie, retours des services par Transit</span></div><div class="th"><span>Emplacement d\'origine</span><span>Unités</span><span>État</span></div>' + lots.map(unitRow).join('') +
+      '<div class="rec-foot"><span>' + (r.shipped ? 'Bon de retour ' + r.shipped + ' envoyé au fabricant avec les quantités.' : away.length ? 'Le renvoi au fabricant se débloque quand toutes les unités sont revenues en quarantaine.' : 'Toutes les unités sont en quarantaine.') + '</span>' +
+      (r.shipped ? '<span class="bdg ok">Renvoyé</span>' : '<button type="button" class="bt p" data-act="recShip"' + (away.length ? ' disabled' : '') + '>' + I('truck') + 'Renvoyer au fabricant</button>') + '</div></div></div>';
+  };
+
   var PA = {
     nav: function (d) { P.view = d.v; P.lot = null; P.xfer = false; if (d.v === 'entry' && P.entry === 2) P.entry = 0; renderPh(); },
     loc: function (d) { P.loc = d.k; P.lot = null; P.prod = null; P.view = 'stock'; openPath(d.k); if (d.go) P.entry = 0; renderPh(); },
@@ -1639,6 +1714,39 @@ body { margin: 0; }
       l.loc = 'PUI-QUA'; l.dest = true; move(l.id, 'Mise en quarantaine (destruction)', 0, from, 'PUI-QUA', 'Sophie M.');
       toastPh('Lot ' + l.lot + ' retiré du circuit et placé en quarantaine.'); renderPh();
     },
+    recSearch: function () { P.rlot = $('#rlot').value; P.rmotif = +$('#rmotif').value; P.rfound = true; renderPh(); },
+    recLaunch: function () {
+      var q = (P.rlot || '').trim().toUpperCase(), found = recLots(null, q); if (!found.length) return;
+      var pr = found[0].p, motif = REC_MOTIFS[P.rmotif || 0];
+      D.recall = { lot: q, p: pr, motif: motif, at: stamp(), shipped: null };
+      var bySvc = {};
+      found.forEach(function (l) {
+        if (l.loc.indexOf('PUI') === 0) { if (l.loc !== 'PUI-QUA') { l.from = l.loc; move(l.id, 'Rappel · mise en quarantaine', 0, l.loc, 'PUI-QUA', 'Sophie M.'); l.loc = 'PUI-QUA'; } }
+        else if (l.qty > 0) { var sv = svcOf(l.loc); var k = sv ? sv[0] : l.loc; (bySvc[k] = bySvc[k] || []).push(l); move(l.id, 'Rappel · lot bloqué', 0, l.loc, l.loc, 'Sophie M.'); }
+      });
+      var trs = [];
+      Object.keys(bySvc).forEach(function (k) {
+        var ls = bySvc[k], froid = !!D.products[pr].froid, id = 'TR-' + (D.nextTr++);
+        D.transports.unshift({ id: id, order: '—', to: 'Pharmacie · quarantaine', st: 'À prendre en charge', urgent: true, froid: froid, recall: { lot: q, ids: ls.map(function (l) { return l.id; }) },
+          bacs: [{ code: 'BAC-0' + (430 + trs.length), type: froid ? 'Bac isotherme 2 à 8 °C' : 'Bac standard' }], route: [placeName(ls[0].loc), 'Ascenseur A', 'PUI · quarantaine'], temps: [],
+          events: [{ t: now(), txt: 'Retour demandé · rappel du lot ' + q + ' (' + ls.reduce(function (a, l) { return a + l.qty; }, 0) + ' unités)', par: 'Sophie M.' }] });
+        trs.push(id);
+        if (k === 'CAR') D.alerts.push({ t: D.now, kind: 'rappel', titre: 'Rappel de lot · ' + prodName(pr) + ' ' + q, txt: 'Ne plus utiliser ce lot : ' + ls.reduce(function (a, l) { return a + l.qty; }, 0) + ' unité(s) du service à remettre à l\'agent logistique (transport ' + id + '). Le scan d\'une unité de ce lot est bloqué.', bd: [['ko', 'Lot bloqué'], ['at', 'Retour en cours']] });
+      });
+      D.adminLog.unshift({ t: stamp(), action: 'Rappel de lot lancé', par: 'Sophie M.', det: prodName(pr) + ' · lot ' + q + ' · ' + motif + (trs.length ? ' · retours ' + trs.join(', ') : ''), app: 'ph' });
+      P.reveal = false; P.rfound = false;
+      toastPh('Rappel lancé : lot ' + q + ' bloqué partout' + (trs.length ? ', ' + trs.length + ' retour' + (trs.length > 1 ? 's' : '') + ' créé' + (trs.length > 1 ? 's' : '') + ' dans Transit' : '') + '.'); renderPh();
+    },
+    recReveal: function () { P.reveal = true; D.adminLog.unshift({ t: stamp(), action: 'Accès aux identités', par: 'Sophie M.', det: 'Patients exposés au lot ' + D.recall.lot + ' · motif : rappel de lot', app: 'ph' }); toastPh('Identités affichées. L\'accès est inscrit dans le journal avec son motif.'); renderPh(); },
+    recContact: function (d) {
+      var e = recExpo()[+d.i]; e.st = 1;
+      if (e.sorti) { D.adminLog.unshift({ t: stamp(), action: 'Patient exposé signalé', par: 'Sophie M.', det: 'Lot ' + D.recall.lot + ' · ' + e.med + ' prévenu par messagerie de santé sécurisée', app: 'ph' }); toastPh(e.med.replace(' (médecin traitant)', '') + ' prévenu(e) par messagerie de santé sécurisée.'); }
+      else { if (e.pid) D.alerts.push({ t: D.now, kind: 'rappel', pid: e.pid, titre: 'Patient exposé · ' + e.who, txt: 'A reçu ' + prodName(D.recall.p) + ' du lot ' + D.recall.lot + ' le ' + e.t + '. Surveillance demandée par la pharmacie, ' + e.med + ' prévenu.', bd: [['at', 'À surveiller'], ['ok', 'Médecin prévenu']] });
+        D.adminLog.unshift({ t: stamp(), action: 'Patient exposé signalé', par: 'Sophie M.', det: 'Lot ' + D.recall.lot + ' · ' + e.lieu + ' · alerte envoyée au service', app: 'ph' }); toastPh('Le service est prévenu : une alerte apparaît dans Mediflow Dose.'); }
+      renderPh(); renderSvc();
+    },
+    recDone: function (d) { var e = recExpo()[+d.i]; e.st = 2; D.adminLog.unshift({ t: stamp(), action: 'Suivi de patient exposé clos', par: 'Sophie M.', det: 'Lot ' + D.recall.lot + ' · ' + e.lieu, app: 'ph' }); toastPh('Suivi clos et archivé.'); renderPh(); },
+    recShip: function () { var id = 'BR-' + (5100 + D.nextTr); D.recall.shipped = id; var q = recLots(D.recall.p, D.recall.lot).reduce(function (a, l) { return a + l.qty; }, 0); D.adminLog.unshift({ t: stamp(), action: 'Retour fabricant', par: 'Sophie M.', det: id + ' · ' + prodName(D.recall.p) + ' lot ' + D.recall.lot + ' × ' + q, app: 'ph' }); toastPh('Bon de retour ' + id + ' envoyé au fabricant : ' + q + ' unités.'); renderPh(); },
     entryScan: function () { if (P.entry === 0) { P.entry = 1; renderPh(); } },
     entryReset: function () { P.entry = 0; P.labelled = false; renderPh(); },
     entryLabel: function () { P.labelled = true; move('L' + (D.nextLot - 1), 'Étiquette imprimée', 0, '—', P.entryLoc, 'Sophie M.'); toastPh('Étiquette imprimée pour le lot C3307 (impression tracée).'); renderPh(); },
@@ -1657,6 +1765,7 @@ body { margin: 0; }
     notes();
   }
   $('#win-ph').addEventListener('change', function (e) { if (e.target.id === 'cp') { P.cp = e.target.value; renderPh(); } });
+  $('#win-ph').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'rlot') { e.preventDefault(); PA.recSearch(); } });
   $('#win-ph').addEventListener('click', function (e) {
     var t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
     e.stopPropagation(); var f = PA[t.dataset.act]; if (f) f(t.dataset);
@@ -1683,7 +1792,7 @@ body { margin: 0; }
   }
   var LV = {};
   function fefo(p, q) {
-    var c = lotsAt('PUI').filter(function (l) { return l.p === p && !l.dest && expState(l) !== 'per' && l.qty > 0; }).sort(function (a, b) { return a.exp < b.exp ? -1 : 1; });
+    var c = lotsAt('PUI').filter(function (l) { return l.p === p && !l.dest && !isRecalled(l) && expState(l) !== 'per' && l.qty > 0; }).sort(function (a, b) { return a.exp < b.exp ? -1 : 1; });
     var out = [], left = q; c.forEach(function (l) { if (left <= 0) return; var t = Math.min(left, l.qty); out.push({ lot: l, q: t }); left -= t; }); return { picks: out, missing: left };
   }
   LV.prep = function () {
@@ -1719,7 +1828,7 @@ body { margin: 0; }
   LV.tours = function () {
     var T = D.transports;
     var groups = [['À prendre en charge', ['À prendre en charge']], ['En transit', ['En transit']], ['Livrés aujourd\'hui', ['Déposé', 'Réceptionné']]];
-    var row = function (t) { return '<button type="button" class="tr" data-act="open" data-t="' + t.id + '"><span class="code">' + t.id + '</span><span><b>' + esc(t.to) + '</b><small>' + (t.kind === 'xfer' ? 'Transfert urgent · ' + esc(prodName(t.xfer.p)) + ' × ' + t.xfer.q : 'Commande ' + t.order) + (t.froid ? ' · contient des produits froids' : '') + '</small></span><span class="code" style="font-size:12px">' + t.bacs.map(function (b) { return b.code; }).join(' · ') + '</span>' + trBadge(t) + '<span class="code">' + t.events[t.events.length - 1].t + '</span><span class="chev">' + I('next') + '</span></button>'; };
+    var row = function (t) { return '<button type="button" class="tr" data-act="open" data-t="' + t.id + '"><span class="code">' + t.id + '</span><span><b>' + esc(t.to) + '</b><small>' + (t.kind === 'xfer' ? 'Transfert urgent · ' + esc(prodName(t.xfer.p)) + ' × ' + t.xfer.q : (t.recall ? 'Retour pour rappel · lot ' + t.recall.lot : 'Commande ' + t.order)) + (t.froid ? ' · contient des produits froids' : '') + '</small></span><span class="code" style="font-size:12px">' + t.bacs.map(function (b) { return b.code; }).join(' · ') + '</span>' + trBadge(t) + '<span class="code">' + t.events[t.events.length - 1].t + '</span><span class="chev">' + I('next') + '</span></button>'; };
     var cnt = function (sts) { return T.filter(function (t) { return sts.indexOf(t.st) >= 0; }).length; };
     return ptop('Transports', 'Transports internes · lundi 16 novembre', null, '<span class="searchb">' + I('search') + 'Scanner ou chercher un bac, une commande</span><span class="clock">' + now() + '</span>') +
       '<div class="vbody"><div class="stats"><div class="cardx stat' + (cnt(['À prendre en charge']) ? ' att' : '') + '"><b>' + cnt(['À prendre en charge']) + '</b><span>transports à prendre en charge</span></div><div class="cardx stat"><b>' + cnt(['En transit']) + '</b><span>en cours de transport</span></div><div class="cardx stat"><b>' + cnt(['Déposé', 'Réceptionné']) + '</b><span>livrés aujourd\'hui</span></div><div class="cardx stat"><b>' + T.filter(function (t) { return t.froid && (t.st === 'En transit' || t.st === 'À prendre en charge'); }).length + '</b><span>bacs réfrigérés en circulation</span></div></div>' +
@@ -1730,9 +1839,9 @@ body { margin: 0; }
     var t = trOf(L.tr);
     var stage = { 'À prendre en charge': 1, 'En transit': 2, 'Déposé': 3, 'Réceptionné': 4 }[t.st];
     var steps = ['Préparé et scellé par la pharmacie', 'Pris en charge', 'Déposé au service', 'Réceptionné par le service'];
-    var action = t.st === 'À prendre en charge' ? '<button type="button" class="bt p lg" data-act="startScan" data-k="pickup">' + I('scan') + 'Prendre en charge</button>' : t.st === 'En transit' ? '<button type="button" class="bt p lg" data-act="startScan" data-k="deliver">' + I('scan') + 'Déposer au service</button>' : trBadge(t);
+    var action = t.st === 'À prendre en charge' ? '<button type="button" class="bt p lg" data-act="startScan" data-k="pickup">' + I('scan') + 'Prendre en charge</button>' : t.st === 'En transit' ? '<button type="button" class="bt p lg" data-act="startScan" data-k="deliver">' + I('scan') + (t.recall ? 'Déposer en quarantaine' : 'Déposer au service') + '</button>' : trBadge(t);
     var last = t.temps.length ? t.temps[t.temps.length - 1] : null;
-    return ptop('Transport ' + t.id + (t.urgent ? ' · urgent' : ''), (t.kind === 'xfer' ? 'Transfert urgent · ' + esc(prodName(t.xfer.p)) + ' lot ' + t.xfer.lot + ' × ' + t.xfer.q : 'Commande ' + t.order) + ' · vers ' + esc(t.to), 'tours', action) +
+    return ptop('Transport ' + t.id + (t.urgent ? ' · urgent' : ''), (t.kind === 'xfer' ? 'Transfert urgent · ' + esc(prodName(t.xfer.p)) + ' lot ' + t.xfer.lot + ' × ' + t.xfer.q : (t.recall ? 'Retour pour rappel · lot ' + t.recall.lot : 'Commande ' + t.order)) + ' · vers ' + esc(t.to), 'tours', action) +
       '<div class="vbody"><div class="cols" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)">' +
       '<div class="cardx" style="padding:20px 22px;display:flex;flex-direction:column;gap:16px"><b style="font-size:18px">Suivi du transport</b><div>' +
       t.events.map(function (e) { return '<div class="ev"><span class="h">' + e.t + '</span><span class="c"><b>' + esc(e.txt) + '</b><span>' + esc(e.par) + '</span></span></div>'; }).join('') +
@@ -1795,6 +1904,9 @@ body { margin: 0; }
       setTimeout(function () {
         var t = trOf(L.tr), o = orderOf(t.order); L.read = false; tick(3);
         if (L.scan === 'pickup') { t.st = 'En transit'; t.events.push({ t: now(), txt: 'Pris en charge · ' + t.bacs.length + ' bac' + (t.bacs.length > 1 ? 's' : '') + ' scanné' + (t.bacs.length > 1 ? 's' : ''), par: 'Karim B.' }); if (o) o.st = 'En transit'; if (t.froid) t.temps.push(4.3); toastLg('Transport ' + t.id + ' pris en charge.'); }
+        else if (t.recall) { t.st = 'Réceptionné'; t.events.push({ t: now(), txt: 'Déposé en quarantaine à la pharmacie · point de dépôt scanné', par: 'Karim B.' });
+          D.lots.forEach(function (l) { if (t.recall.ids.indexOf(l.id) >= 0) { l.from = l.loc; move(l.id, 'Rappel · retour en quarantaine', 0, l.loc, 'PUI-QUA', 'Karim B.'); l.loc = 'PUI-QUA'; } });
+          toastLg('Retour ' + t.id + ' déposé en quarantaine : la pharmacie le voit dans le rappel.'); renderPh(); renderSvc(); }
         else { t.st = 'Déposé'; t.events.push({ t: now(), txt: 'Déposé en salle de soins · point de dépôt scanné', par: 'Karim B.' }); if (o) o.st = 'Déposée';
           if (t.xfer) { var nid = 'X' + (D.nextLot++); D.lots.push({ id: nid, p: t.xfer.p, lot: t.xfer.lot, exp: t.xfer.exp, loc: t.xfer.dest, qty: t.xfer.q }); move(nid, 'Transfert urgent (réception)', t.xfer.q, t.route[0], t.xfer.dest, 'Karim B.'); } if (t.froid) t.temps.push(4.8); toastLg('Transport ' + t.id + ' déposé : le service est prévenu.'); }
         L.view = 'transport'; renderLg();
@@ -1940,6 +2052,7 @@ body { margin: 0; }
     'lg:xfers': ['LOG-09', 'Transferts urgents', 'Les lots qui périment dans les 2 mois, en pharmacie et dans les services, avec le service qui en consomme le plus.', 'Plutôt que détruire un lot, on l\'envoie en urgence là où il sera utilisé avant sa péremption.', 'Qui décide du transfert : la pharmacie centrale ou le service qui détient le lot ?'],
     'ph:conso': ['STK-06', 'Consommation et commandes', 'La consommation moyenne, les pics, à l\'échelle du jour, de la semaine ou du mois, par service ; et les commandes conseillées.', 'Commander au bon moment : quand le stock ne couvre plus le délai du fournisseur + 7 jours de sécurité.', 'Les pharmaciens veulent-ils valider chaque commande, ou une commande automatique sous un seuil ?'],
     'svc:prnlist': ['SRV-13', 'Bracelet scanné · si besoin', 'Après le scan du bracelet, seulement les prescriptions « si besoin » du patient, avec la dose reçue sur 24 h et la prochaine prise possible.', 'Aller droit au but quand un patient a mal : pas besoin de passer par tout le dossier. Les prises programmées dues sont quand même signalées.', 'L\'infirmière trouve-t-elle le bon médicament en moins de 5 secondes ?'],
+    'ph:rappel': ['STK-07', 'Rappel de lot', 'Un numéro de lot : le lot est bloqué partout, les unités reviennent en quarantaine par Transit, puis repartent chez le fabricant. La liste des patients qui l\'ont reçu donne le moment, le lieu, la circonstance et le soignant.', 'Chaque administration garde le lot exact : on remonte du lot aux patients en un instant. Les identités restent chiffrées jusqu\'à un accès motivé et tracé.', 'Combien de temps faut-il aujourd\'hui, à l\'hôpital, pour retrouver tous les patients d\'un lot ?'],
     'ph:exp': ['STK-05', 'Péremptions', 'Deux sections : la pharmacie centrale et les services, pour garder un œil sur les produits courts en date partout.', 'Un lot périmé part en quarantaine ; un lot qui va périmer peut partir en urgence là où il sera utilisé.', 'Faut-il aussi des alertes automatiques à 30, 60 et 90 jours ?'],
     'lg:tours': ['LOG-01', 'Transports internes', 'Les transports à prendre en charge, en cours et livrés, avec leurs bacs.', 'L\'agent voit sa file de travail ; les produits froids sont signalés dès la liste.', 'L\'ordre des transports (urgent, froid) est-il le bon ?'],
     'lg:transport': ['LOG-06', 'Suivi d\'un transport', 'La chronologie signée (qui, quand), les bacs scellés, l\'itinéraire et la température du bac réfrigéré.', 'Traçabilité de chaque acteur du mouvement et horodatage des transferts, comme dans la mind map.', 'Le service a-t-il besoin de voir ce suivi, ou seulement la pharmacie ?'],
@@ -1963,6 +2076,7 @@ body { margin: 0; }
       ['G', 'ind', 'Entrée en stock', 'Scan du DataMatrix, puis étiquette', function () { P.view = 'entry'; P.entry = 0; P.labelled = false; }, 'Cliquez la zone sombre, vérifiez la fiche, validez, puis « Imprimer l\'étiquette ».'],
       ['H', 'ind', 'Péremptions', 'Pharmacie et services, transfert urgent', function () { P.view = 'exp'; }, 'Mettez en quarantaine le pantoprazole périmé, puis « Envoyer où il faut » sur un lot qui périme bientôt.'],
       ['O', 'ind', 'Consommation', 'Moyenne, pics, commandes conseillées', function () { P.view = 'conso'; P.cp = 'para'; P.csvc = 'Tous'; P.cscale = 'Semaine'; }, 'Changez de produit, de service et d\'échelle : le pic de paracétamol (épidémie) ressort. Puis « Préparer la commande ».'],
+      ['R', 'red', 'Rappel de lot', 'Bloquer, récupérer, prévenir les patients', function () { P.view = 'rappel'; P.rlot = D.recall ? P.rlot : 'E4410'; P.rfound = false; }, 'Gardez E4410, « Rechercher » puis « Lancer le rappel ». Affichez les identités et prévenez un patient. Dans Transit, ramenez le bac du retour en quarantaine, puis « Renvoyer au fabricant ». Dans Dose, l\'alerte du rappel apparaît, et le scan d\'une seringue de ce lot est refusé.'],
       ['I', 'ind', 'Suivre un produit', 'Ses lots, puis la fiche d\'un lot', function () { P.view = 'stock'; P.loc = 'PUI'; P.prod = 'para'; P.lot = null; openPath('PUI-A3'); }, 'Les lots du paracétamol sont ouverts : cliquez sur un lot pour voir son historique, puis essayez « Transférer ».']
     ],
     lg: [
