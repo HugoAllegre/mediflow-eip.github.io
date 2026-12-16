@@ -58,7 +58,8 @@ p { margin: 0; }
 .btn.ghost:hover { box-shadow: inset 0 0 0 1.5px var(--sar-300); }
 .btn.sm { padding: 10px 16px; font-size: 14px; border-radius: 11px; }
 .btn.dark { background: var(--ink); color: #fff; }
-@media (max-width: 860px) { .nav nav { display: none; } .nav .btn.sm { margin-left: auto; } }
+.nav-contact { display: none; }
+@media (max-width: 860px) { .nav nav { display: none; } .nav .btn.sm { margin-left: 0; } .nav-contact { display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; padding: 0 12px; color: var(--on-deep); font-size: 15px; font-weight: 600; text-decoration: none; } }
 
 /* ---------- Ouverture ---------- */
 .hero { position: relative; background: var(--deep); color: var(--on-deep); overflow: hidden; isolation: isolate; }
@@ -941,6 +942,9 @@ h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
 .nl .msg.ok { color: #99F6E4; }
 .nl .msg.err { color: #FCA5A5; }
 @media (max-width: 900px) { .actu-grid, .contact { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+@media (max-width: 900px) { .contact > div { display: contents; } .contact .cform { order: 1; } .contact .news-box { order: 2; } }
+@media (max-width: 860px) { header.nav .wrap { gap: 4px; } header.nav .btn.sm { white-space: nowrap; padding-inline: 12px; font-size: 13.5px; } header.nav .nav-contact { padding-inline: 10px; } }
+@media (max-width: 350px) { header.nav .btn.sm { display: none; } }
 @media (max-width: 560px) { .cform { grid-template-columns: minmax(0, 1fr); padding: 20px; } }
 @media (prefers-reduced-motion: reduce) { .actu-card, .actu-more svg { transition: none; } .actu-card:hover { transform: none; } }
 </style>
@@ -980,7 +984,7 @@ h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
       <a href="#actus">Actualités</a>
       <a href="#contact">Contact</a>
     </nav>
-    <a class="btn sm pri" href="#pilote">Devenir pilote</a>
+    <a class="nav-contact" href="#contact">Contact</a><a class="btn sm pri" href="#pilote">Devenir pilote</a>
   </div>
 </header>
 
@@ -1203,7 +1207,7 @@ h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
       <span class="kicker">Bêta-test · printemps 2027</span>
       <h2 id="h-final" class="split2">Faites de votre établissement un <span class="grad">site pilote.</span></h2>
       <p class="final-lead">Nous cherchons des pharmacies hospitalières et des services de soins pour construire Mediflow avec eux, sur le terrain.</p>
-      <div class="btns"><a class="btn pri" href="prototype/" target="_blank" rel="noopener">Essayer le prototype <svg><use href="#i-next"/></svg></a><a class="btn ghost" href="#trajet">Revoir le trajet</a></div>
+      <div class="btns"><a class="btn pri" href="#contact">Nous contacter <svg><use href="#i-next"/></svg></a><a class="btn ghost" href="prototype/" target="_blank" rel="noopener">Essayer le prototype</a></div>
       <div class="pilot">
         <div><span class="pi"><svg><use href="#i-user"/></svg></span><b>Des tests sur le terrain</b><span>Vos soignant·es et pharmacien·nes essaient Mediflow ; chaque retour change le produit.</span></div>
         <div><span class="pi"><svg><use href="#i-box"/></svg></span><b>Votre circuit, pas un modèle</b><span>Vos emplacements, vos services, vos règles de catégories.</span></div>
@@ -1264,6 +1268,7 @@ h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
 <footer>
   <div class="wrap">
     <a class="brand" href="#top"><svg><use href="#i-logo"/></svg>Mediflow</a>
+    <a href="#contact" style="color:inherit">Nous contacter</a>
     <span>Projet EIP · Epitech · 2026–2027</span>
     <span class="mono" style="font-size:13px">Données de démonstration fictives</span>
   </div>
